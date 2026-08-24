@@ -1,0 +1,56 @@
+import { useEffect, useMemo, useState } from 'react'
+import './App.css'
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
+const seedStaff = [
+  { id: 1, employeeCode: 'HTL-1024', fullName: 'Ananya Sharma', email: 'ananya.sharma@sunriseinn.test', phone: '9876543210', role: 'General Manager', department: 'Management', shift: 'Morning', status: 'Active', joiningDate: '2022-03-12' },
+  { id: 2, employeeCode: 'HTL-1025', fullName: 'Riya Kapoor', email: 'riya.kapoor@sunriseinn.test', phone: '9123456780', role: 'Front Desk', department: 'Front Office', shift: 'Evening', status: 'Active', joiningDate: '2023-06-18' },
+  { id: 3, employeeCode: 'HTL-1026', fullName: 'Arjun Mehta', email: 'arjun.mehta@sunriseinn.test', phone: '9988776655', role: 'Chef', department: 'Food & Beverage', shift: 'Morning', status: 'On Leave', joiningDate: '2021-11-03' },
+  { id: 4, employeeCode: 'HTL-1027', fullName: 'Maya Iyer', email: 'maya.iyer@sunriseinn.test', phone: '9012345678', role: 'Housekeeping', department: 'Housekeeping', shift: 'Night', status: 'Active', joiningDate: '2024-01-22' },
+  { id: 5, employeeCode: 'HTL-1028', fullName: 'Kabir Singh', email: 'kabir.singh@sunriseinn.test', phone: '9345678123', role: 'Waiter', department: 'Food & Beverage', shift: 'Evening', status: 'Inactive', joiningDate: '2020-08-14' },
+  { id: 6, employeeCode: 'HTL-1029', fullName: 'Zoya Khan', email: 'zoya.khan@sunriseinn.test', phone: '9765432108', role: 'Security', department: 'Security', shift: 'Night', status: 'Active', joiningDate: '2022-09-29' },
+]
+const roles = ['General Manager', 'Front Desk', 'Housekeeping', 'Chef', 'Waiter', 'Security', 'Maintenance']
+const shifts = ['Morning', 'Evening', 'Night']
+const statuses = ['Active', 'On Leave', 'Inactive']
+const blankForm = { fullName: '', email: '', phone: '', role: 'Front Desk', shift: 'Morning', status: 'Active', joiningDate: '' }
+
+function App() {
+  const [staff, setStaff] = useState(seedStaff)
+  const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState({ role: '', department: '', shift: '', status: '' })
+  const [modal, setModal] = useState(null)
+  const [form, setForm] = useState(blankForm)
+  const [notice, setNotice] = useState('')
+  const [loading, setLoading] = useState(Boolean(API_BASE))
+
+  useEffect(() => {
+    if (!API_BASE) return
+    fetch(`${API_BASE}/api/staff`).then((response) => response.ok ? response.json() : Promise.reject(new Error('API unavailable'))).then((payload) => setStaff(payload.data || payload)).catch(() => setNotice('Showing demo data. The staff API could not be reached.')).finally(() => setLoading(false))
+  }, [])
+
+  const departments = [...new Set(staff.map((member) => member.department))]
+  const filteredStaff = useMemo(() => staff.filter((member) => {
+    const searchable = `${member.fullName} ${member.email} ${member.phone} ${member.employeeCode}`.toLowerCase()
+    return searchable.includes(query.toLowerCase()) && Object.entries(filters).every(([key, value]) => !value || member[key] === value)
+  }), [staff, query, filters])
+  const stats = { total: staff.length, active: staff.filter((member) => member.status === 'Active').length, leave: staff.filter((member) => member.status === 'On Leave').length, departments: departments.length }
+  const openCreate = () => { setForm(blankForm); setModal('create') }
+  const openEdit = (member) => { setForm({ ...member }); setModal(member) }
+  const updateField = (event) => setForm({ ...form, [event.target.name]: event.target.value })
+  const saveMember = (event) => {
+    event.preventDefault()
+    const isEdit = modal !== 'create'
+    const nextMember = isEdit ? { ...modal, ...form } : { ...form, id: Date.now(), employeeCode: `HTL-${1030 + staff.length}`, department: form.role === 'Chef' || form.role === 'Waiter' ? 'Food & Beverage' : form.role === 'Front Desk' ? 'Front Office' : form.role }
+    setStaff(isEdit ? staff.map((member) => member.id === modal.id ? nextMember : member) : [nextMember, ...staff])
+    setModal(null)
+    setNotice(isEdit ? 'Staff details updated.' : 'New staff member added.')
+  }
+  const deleteMember = (member) => { if (window.confirm(`Delete ${member.fullName}? This cannot be undone.`)) { setStaff(staff.filter((item) => item.id !== member.id)); setNotice('Staff member deleted.') } }
+
+  return (
+    <div className="app-shell"><aside className="sidebar"><div className="brand"><span className="brand-mark">S</span><span>Sunrise<br /><b>Hospitality</b></span></div><div className="sidebar-label">Workspace</div><nav><button className="nav-item active"><span>▦</span> Staff directory</button><button className="nav-item"><span>◷</span> Shifts</button><button className="nav-item"><span>▤</span> Reports</button></nav><div className="sidebar-footer"><div className="avatar">AK</div><div><strong>Admin Kumar</strong><small>Hotel operations</small></div><span className="more">•••</span></div></aside><main className="main-content"><header className="topbar"><div className="breadcrumb">Operations <span>/</span> <b>Staff directory</b></div><div className="top-actions"><span className="live-dot"></span> System healthy <button className="icon-button" aria-label="Notifications">♧</button></div></header><section className="page-heading"><div><p className="eyebrow">People operations <span className="eyebrow-line"></span></p><h1>Staff directory</h1><p className="subtitle">Keep your team aligned, visible, and ready for every guest.</p></div><button className="primary-button" onClick={openCreate}><span>+</span> Add staff member</button></section>{notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice('')}>×</button></div>}<section className="stat-grid"><div className="stat-card accent"><span className="stat-icon">⌁</span><div><small>Total staff</small><strong>{stats.total}</strong><em>+2 this month</em></div></div><div className="stat-card"><span className="stat-icon green">✓</span><div><small>Active now</small><strong>{stats.active}</strong><em className="positive">{Math.round(stats.active / Math.max(stats.total, 1) * 100)}% of team</em></div></div><div className="stat-card"><span className="stat-icon yellow">◷</span><div><small>On leave</small><strong>{stats.leave}</strong><em>Needs coverage</em></div></div><div className="stat-card"><span className="stat-icon blue">⌘</span><div><small>Departments</small><strong>{stats.departments}</strong><em>Across the property</em></div></div></section><section className="directory-panel"><div className="panel-header"><div><h2>All staff <span>{filteredStaff.length}</span></h2><p>Manage your property team in one place.</p></div><div className="view-toggle"><button className="selected" aria-label="Table view">☷</button><button aria-label="Grid view">⊞</button></div></div><div className="toolbar"><label className="search"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, email or phone" /></label><div className="filters"><select value={filters.role} onChange={(event) => setFilters({ ...filters, role: event.target.value })}><option value="">All roles</option>{roles.map((role) => <option key={role}>{role}</option>)}</select><select value={filters.department} onChange={(event) => setFilters({ ...filters, department: event.target.value })}><option value="">All departments</option>{departments.map((department) => <option key={department}>{department}</option>)}</select><select value={filters.shift} onChange={(event) => setFilters({ ...filters, shift: event.target.value })}><option value="">All shifts</option>{shifts.map((shift) => <option key={shift}>{shift}</option>)}</select><select value={filters.status} onChange={(event) => setFilters({ ...filters, status: event.target.value })}><option value="">All status</option>{statuses.map((status) => <option key={status}>{status}</option>)}</select></div></div><div className="table-wrap"><table><thead><tr><th>Team member</th><th>Role & department</th><th>Shift</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody>{loading ? <tr><td colSpan="6" className="empty">Loading staff records...</td></tr> : filteredStaff.length ? filteredStaff.map((member) => <tr key={member.id}><td><div className="member"><div className={`member-avatar avatar-${member.id % 5}`}>{member.fullName.split(' ').map((part) => part[0]).join('')}</div><div><strong>{member.fullName}</strong><small>{member.email}</small></div></div></td><td><strong className="role-text">{member.role}</strong><small className="cell-sub">{member.department}</small></td><td><span className="shift"><i></i>{member.shift}</span></td><td><span className={`status status-${member.status.toLowerCase().replace(' ', '-')}`}>{member.status}</span></td><td className="date">{new Date(member.joiningDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</td><td><div className="row-actions"><button onClick={() => openEdit(member)} aria-label={`Edit ${member.fullName}`}>✎</button><button onClick={() => deleteMember(member)} aria-label={`Delete ${member.fullName}`}>⌫</button></div></td></tr>) : <tr><td colSpan="6" className="empty">No staff match those filters.</td></tr>}</tbody></table></div><div className="table-footer"><span>Showing <b>{filteredStaff.length}</b> of <b>{staff.length}</b> team members</span><div className="pagination"><button disabled>‹</button><button className="page-current">1</button><button>›</button></div></div></section></main>{modal && <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setModal(null)}><form className="modal" onSubmit={saveMember}><div className="modal-header"><div><p className="eyebrow">{modal === 'create' ? 'New record' : 'Edit record'}</p><h2>{modal === 'create' ? 'Add staff member' : 'Update staff details'}</h2></div><button type="button" className="close-button" onClick={() => setModal(null)}>×</button></div><div className="form-grid"><label>Full name<input name="fullName" required value={form.fullName} onChange={updateField} placeholder="e.g. Riya Kapoor" /></label><label>Email<input name="email" required type="email" value={form.email} onChange={updateField} placeholder="name@sunriseinn.test" /></label><label>Phone<input name="phone" required pattern="[0-9]{10}" value={form.phone} onChange={updateField} placeholder="10 digit number" /></label><label>Joining date<input name="joiningDate" required type="date" value={form.joiningDate} onChange={updateField} /></label><label>Role<select name="role" value={form.role} onChange={updateField}>{roles.map((role) => <option key={role}>{role}</option>)}</select></label><label>Shift<select name="shift" value={form.shift} onChange={updateField}>{shifts.map((shift) => <option key={shift}>{shift}</option>)}</select></label><label>Status<select name="status" value={form.status} onChange={updateField}>{statuses.map((status) => <option key={status}>{status}</option>)}</select></label></div><div className="modal-actions"><button type="button" className="secondary-button" onClick={() => setModal(null)}>Cancel</button><button type="submit" className="primary-button">{modal === 'create' ? 'Create member' : 'Save changes'}</button></div></form></div>}</div>
+  )
+}
+
+export default App
